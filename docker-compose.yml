@@ -1,0 +1,39 @@
+services:
+  spark-master:
+    build: .
+    container_name: spark-master
+    ports:
+      - "8080:8080"
+      - "7077:7077"
+      - "8888:8888"
+    volumes:
+      - ./src:/opt/spark-app
+      - ./data:/opt/spark-data/data
+      - ./processed:/opt/spark-data/processed
+    environment:
+      - SPARK_MODE=master
+      - PYSPARK_PYTHON=python3
+      - PYSPARK_DRIVER_PYTHON=jupyter
+      - PYSPARK_DRIVER_PYTHON_OPTS="lab --ip=0.0.0.0 --port=8888 --no-browser --allow-root"
+    command: >
+      bash -c "/opt/spark/bin/spark-class org.apache.spark.deploy.master.Master & 
+               jupyter lab --ip=0.0.0.0 --port=8888 --no-browser --NotebookApp.token='' --NotebookApp.password=''"
+
+  spark-worker:
+    build: .
+    container_name: spark-worker
+    depends_on:
+      - spark-master
+    ports:
+      - "8081:8081"
+    environment:
+      - SPARK_MODE=worker
+      - SPARK_MASTER_URL=spark://spark-master:7077
+      - PYSPARK_PYTHON=python3
+    volumes:
+      - ./src:/opt/spark-app
+      - ./data:/opt/spark-data/data
+      - ./processed:/opt/spark-data/processed
+    command: ["/opt/spark/bin/spark-class",
+              "org.apache.spark.deploy.worker.Worker",
+              "spark://spark-master:7077"]
